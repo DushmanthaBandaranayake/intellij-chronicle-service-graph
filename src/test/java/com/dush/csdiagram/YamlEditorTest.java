@@ -152,7 +152,7 @@ public class YamlEditorTest extends ServicesTestCase {
         open("!ChronicleServicesCfg {\n"
                 + "  queues: { mdbb-out: { path: data/mdbb-out } },\n"
                 + "  services: {\n"
-                + "    pricer: { inputs: [ md-in, !Input { input: mdbb-out, startFrom: END } ] },\n"
+                + "    pricer: { inputs: [ md-in, !InputCfg { input: mdbb-out, startFromStrategy: END } ] },\n"
                 + "    feed: { output: mdbb-out }\n"
                 + "  }\n"
                 + "}\n");
@@ -160,7 +160,7 @@ public class YamlEditorTest extends ServicesTestCase {
         assertEquals("!ChronicleServicesCfg {\n"
                 + "  queues: { md-bb: { path: data/mdbb-out } },\n"
                 + "  services: {\n"
-                + "    pricer: { inputs: [ md-in, !Input { input: md-bb, startFrom: END } ] },\n"
+                + "    pricer: { inputs: [ md-in, !InputCfg { input: md-bb, startFromStrategy: END } ] },\n"
                 + "    feed: { output: md-bb }\n"
                 + "  }\n"
                 + "}\n", text());

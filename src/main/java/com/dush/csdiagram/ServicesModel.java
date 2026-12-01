@@ -21,7 +21,7 @@ final class ServicesModel {
 
     /** Keys of a service whose values name queues. */
     static final String INPUTS = "inputs", OUTPUT = "output", SNAPSHOT = "snapshotQueue", BUILDER = "builder";
-    /** The key that names the queue in an {@code inputs} entry written as a mapping: {@code !Input { input: md-in }}. */
+    /** The key that names the queue in an {@code inputs} entry written as a mapping: {@code !InputCfg { input: md-in }}. */
     static final String INPUT = "input";
 
     final Map<String, Queue> queues = new LinkedHashMap<>();
@@ -57,6 +57,8 @@ final class ServicesModel {
     static final class Ref {
         final String queue;
         final TextRange range;
+        /** For an {@code inputs} entry written as a mapping, its other entries, such as {@code startFromStrategy: END}. */
+        final List<Prop> params = new ArrayList<>();
 
         Ref(String queue, TextRange range) {
             this.queue = queue;
