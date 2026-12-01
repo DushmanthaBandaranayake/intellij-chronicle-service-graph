@@ -131,6 +131,37 @@ public class ServicesModelTest extends ServicesTestCase {
         assertTrue(m.problems.get(0), m.problems.get(0).startsWith("pricer has an inputs entry with no input queue"));
     }
 
+    public void testInputMappingKeepsItsOtherSettings() {
+        open("!ChronicleServicesCfg {\n"
+                + "  queues: { md-in: { path: data/md-in }, orders-in: { path: data/orders-in } },\n"
+                + "  services: { pricer: { inputs: [ md-in, !InputCfg { input: orders-in, startFromStrategy: END, filters: [ a, b ] } ] } }\n"
+                + "}\n");
+        Service pricer = model().services.get("pricer");
+        assertTrue(pricer.inputs.get(0).params.isEmpty());
+        List<Prop> params = pricer.inputs.get(1).params;
+        assertEquals(Arrays.asList("startFromStrategy", "filters"), params.stream().map(p -> p.key).collect(Collectors.toList()));
+        assertEquals("END", params.get(0).value);
+        assertEquals(Arrays.asList("a", "b"), params.get(1).items);
+
+        String json = DiagramJson.build(model());
+        assertTrue(json, json.contains("\"inputs\":[\"md-in\",\"orders-in\"],\"inputParams\":[[],[{\"key\":\"startFromStrategy\""));
+    }
+
+    public void testViewSettingsRememberParamsToggle() {
+        com.intellij.ide.util.PropertiesComponent settings = com.intellij.ide.util.PropertiesComponent.getInstance();
+        String before = settings.getValue("chronicle.services.diagram.view");
+        try {
+            ViewSettings.save("lr", "arrows", "off");
+            assertEquals("{\"dir\":\"lr\",\"style\":\"arrows\",\"params\":false}", ViewSettings.json());
+            ViewSettings.save("tb", "arrows", "on");
+            assertEquals("{\"dir\":\"tb\",\"style\":\"arrows\",\"params\":true}", ViewSettings.json());
+            settings.setValue("chronicle.services.diagram.view", "lr,arrows");   // saved by 1.0.4: the page keeps its default
+            assertEquals("{\"dir\":\"lr\",\"style\":\"arrows\"}", ViewSettings.json());
+        } finally {
+            settings.setValue("chronicle.services.diagram.view", before);
+        }
+    }
+
     private String text(com.intellij.openapi.util.TextRange range) {
         return range.substring(myFixture.getEditor().getDocument().getText());
     }

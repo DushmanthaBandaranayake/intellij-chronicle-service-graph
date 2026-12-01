@@ -12,7 +12,8 @@ import java.util.List;
  * Writes a {@link ServicesModel} as the JSON that {@code web/diagram.html} draws:
  * <pre>
  * { queues:   [ { name, declared, props: [prop], builder: { type, entries: [prop] } | null } ],
- *   services: [ { name, inputs: [name], output, snapshot, props: [prop] } ],
+ *   services: [ { name, inputs: [name], inputParams: [[prop]], output, snapshot, props: [prop] } ],
+ *   (inputParams[i]: the other entries of inputs[i] when it's written as a mapping, such as startFromStrategy)
  *   problems: [ text ] }
  * prop = { key, kind: "scalar" | "list" | "map", tag, value, items: [text] }
  * </pre>
@@ -53,6 +54,11 @@ final class DiagramJson {
             for (int i = 0; i < s.inputs.size(); i++) {
                 if (i > 0) sb.append(',');
                 sb.append(str(s.inputs.get(i).queue));
+            }
+            sb.append("],\"inputParams\":[");
+            for (int i = 0; i < s.inputs.size(); i++) {
+                if (i > 0) sb.append(',');
+                props(sb, s.inputs.get(i).params);
             }
             sb.append("],\"output\":").append(ref(s.output))
                     .append(",\"snapshot\":").append(ref(s.snapshot))

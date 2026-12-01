@@ -8,6 +8,7 @@ An IntelliJ IDEA plugin that adds a **Diagram** tab to Chronicle Services `servi
 
 - **YAML beside the diagram:** the Diagram tab is split, with the editable YAML on the left and the diagram on the right. Both show the same document, so a change on either side appears in the other right away. Selecting a node scrolls the YAML to its declaration. Drag the divider to resize; the position is remembered.
 - **Diagram of services and queues:** services are boxes. Each queue is a labelled arrow from the service that writes it to the services that read it, and its tag shows the roll cycle and master. A queue with no writer or no reader is a small pill. The flow runs *Top to bottom* by default; a toolbar toggle switches it to *Left to right*, and the IDE remembers the choice. The layout keeps arrow crossings and long arrows to a minimum. Separate pipelines are drawn side by side instead of mixed together, and the picture doesn't depend on the order of services and queues in the YAML.
+- **Input settings on the arrows:** an input written as `!InputCfg { input: md-in, startFromStrategy: END }` shows `startFromStrategy: END` beside the arrowhead where it enters the service. The input settings button (a sliders icon) in the toolbar shows or hides these settings (shown by default), and the IDE remembers the choice. Search finds them too.
 - **Drag to arrange:** drag services, queue pills and queue tags, and their arrows follow. A dragged tag stays attached to the service that writes it, and the arrows run through it to the readers. Moved nodes keep their place through YAML edits and renames, and each layout and focus view keeps its own arrangement. *Reset layout* puts the current view back. Positions are kept until the file is closed.
 - **Fills the space:** the diagram fits its area and re-fits when you maximize or resize the window or drag the divider. Panning or zooming yourself switches this off, and the view keeps its centre on resize. *Fit* switches it back on.
 - **Rename from the diagram:** double-click a node. Renaming a queue updates its declaration and every service `inputs`, `output` and `snapshotQueue` that refers to it, as one undoable step. Make other changes in the YAML beside the diagram.
@@ -37,12 +38,12 @@ The tab appears for files named `service.yaml` or `services.yaml`, and for any `
     trades-out: { path: data/trades-out }
   },
   services: {
-    matchingEngine: { inputs: [ orders-in, !InputCfg { input: md-in } ], output: trades-out, implClass: com.acme.MatchingEngineImpl }
+    matchingEngine: { inputs: [ orders-in, !InputCfg { input: md-in, startFromStrategy: END } ], output: trades-out, implClass: com.acme.MatchingEngineImpl }
   }
 }
 ```
 
-An `inputs` entry is either a queue name or a mapping that names the queue in its `input` key, such as `!InputCfg { input: md-in }`. Both are drawn the same way, and renaming the queue updates both; the mapping's tag and other entries are left as they are. An entry with no `input` key is reported above the diagram.
+An `inputs` entry is either a queue name or a mapping that names the queue in its `input` key, such as `!InputCfg { input: md-in }`. Both are drawn the same way, and renaming the queue updates both; the mapping's tag and other entries are left as they are. The other entries, such as `startFromStrategy: END`, are written beside the arrowhead where that input enters the service. The input settings button (a sliders icon) in the toolbar shows or hides them. An entry with no `input` key is reported above the diagram.
 
 Block-style YAML works too. A full example is in [src/test/resources/samples/services.yaml](src/test/resources/samples/services.yaml).
 
