@@ -21,6 +21,8 @@ final class ServicesModel {
 
     /** Keys of a service whose values name queues. */
     static final String INPUTS = "inputs", OUTPUT = "output", SNAPSHOT = "snapshotQueue", BUILDER = "builder";
+    /** The key that names the queue in an {@code inputs} entry written as a mapping: {@code !Input { input: md-in }}. */
+    static final String INPUT = "input";
 
     final Map<String, Queue> queues = new LinkedHashMap<>();
     final Map<String, Service> services = new LinkedHashMap<>();

@@ -114,13 +114,9 @@ final class ServicesModelBuilder {
                 YAMLValue v = entry.getValue();
                 if (ServicesModel.INPUTS.equals(k)) {
                     if (v instanceof YAMLSequence) {
-                        for (YAMLSequenceItem item : ((YAMLSequence) v).getItems()) {
-                            Ref r = ref(item.getValue());
-                            if (r != null) s.inputs.add(r);
-                        }
+                        for (YAMLSequenceItem item : ((YAMLSequence) v).getItems()) addInput(model, s, item.getValue());
                     } else {
-                        Ref r = ref(v);   // a single input written without brackets
-                        if (r != null) s.inputs.add(r);
+                        addInput(model, s, v);   // a single input written without brackets
                     }
                 } else if (ServicesModel.OUTPUT.equals(k)) {
                     s.output = ref(v);
@@ -132,6 +128,19 @@ final class ServicesModelBuilder {
             }
         }
         model.services.put(s.name, s);
+    }
+
+   private static void addInput(ServicesModel model, Service s, @Nullable YAMLValue v) {
+        if (v instanceof YAMLMapping) {
+            YAMLKeyValue input = ((YAMLMapping) v).getKeyValueByKey(ServicesModel.INPUT);
+            Ref r = input == null ? null : ref(input.getValue());
+            if (r != null) s.inputs.add(r);
+            else model.problems.add(s.name + " has an inputs entry with no input queue: "
+                    + v.getText().replaceAll("\\s+", " ").trim() + ".");
+            return;
+        }
+        Ref r = ref(v);
+        if (r != null) s.inputs.add(r);
     }
 
     private static @Nullable Ref ref(@Nullable YAMLValue v) {
