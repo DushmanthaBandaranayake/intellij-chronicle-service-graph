@@ -4,12 +4,14 @@ import com.intellij.ide.util.PropertiesComponent;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
 /**
  * The diagram's layout choices, kept in the IDE settings so every diagram opens the way it was last left:
- * direction {@code tb} (top to bottom) or {@code lr} (left to right), and queues drawn as {@code arrows} or {@code boxes}.
+ * direction {@code tb} (top to bottom) or {@code lr} (left to right), queues drawn as {@code arrows} or {@code boxes},
+ * and whether arrows show their input's settings ({@code on}, the default, or {@code off}).
  * Also the services and queues hidden from each file's diagram.
  *
  * @author Dushmantha Bandaranayake
@@ -22,17 +24,24 @@ final class ViewSettings {
     private ViewSettings() {
     }
 
-    /** The saved choice as the JSON the page reads, or "null" for the page's defaults. */
+    /**
+     * The saved choice as the JSON the page reads, or "null" for the page's defaults. Saved as {@code dir,style,params};
+     * a value saved before 1.0.5 has no {@code params} part, and the page then keeps its default (shown).
+     */
     static @NotNull String json() {
         String saved = PropertiesComponent.getInstance().getValue(KEY);
         if (saved == null) return "null";
         String[] parts = saved.split(",");
-        if (parts.length != 2 || !validDir(parts[0]) || !validStyle(parts[1])) return "null";
-        return "{\"dir\":\"" + parts[0] + "\",\"style\":\"" + parts[1] + "\"}";
+        if (parts.length < 2 || parts.length > 3 || !validDir(parts[0]) || !validStyle(parts[1])) return "null";
+        String json = "{\"dir\":\"" + parts[0] + "\",\"style\":\"" + parts[1] + "\"";
+        if (parts.length == 3 && validParams(parts[2])) json += ",\"params\":" + "on".equals(parts[2]);
+        return json + "}";
     }
 
-    static void save(@NotNull String dir, @NotNull String style) {
-        if (validDir(dir) && validStyle(style)) PropertiesComponent.getInstance().setValue(KEY, dir + "," + style);
+    /** @param params {@code on} or {@code off}: whether arrows show their input's settings, such as startFromStrategy */
+    static void save(@NotNull String dir, @NotNull String style, @Nullable String params) {
+        if (!validDir(dir) || !validStyle(style)) return;
+        PropertiesComponent.getInstance().setValue(KEY, dir + "," + style + (params != null && validParams(params) ? "," + params : ""));
     }
 
     /**
@@ -74,6 +83,10 @@ final class ViewSettings {
 
     private static boolean validDir(String dir) {
         return "tb".equals(dir) || "lr".equals(dir);
+    }
+
+    private static boolean validParams(String params) {
+        return "on".equals(params) || "off".equals(params);
     }
 
     private static boolean validStyle(String style) {

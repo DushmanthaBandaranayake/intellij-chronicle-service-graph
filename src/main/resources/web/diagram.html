@@ -91,6 +91,10 @@
 
   /* Show: the checklist of services and queues the diagram draws */
   #showbtn { gap:4px; }
+  #bar #params.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  /* An input's settings (startFromStrategy and the like) beside the arrowhead; the outline keeps them readable over lines */
+  .iparams text { fill:var(--muted); font-size:10px; paint-order:stroke; stroke:var(--bg); stroke-width:3px; stroke-linejoin:round; pointer-events:none; }
+  .iparams.hot text { fill:var(--accent); }
   #bar #showbtn.some { border-color:var(--accent); background:var(--hover); }
   #hidden-count { font-size:11px; padding:0 5px; border-radius:8px; background:var(--accent); color:#fff; }
   #hidden-count[hidden] { display:none; }
@@ -123,6 +127,9 @@
   #toast { position:fixed; left:50%; bottom:14px; transform:translateX(-50%); z-index:30; padding:6px 12px; border-radius:5px;
            background:var(--bar); border:1px solid var(--err); color:var(--fg); max-width:70%; pointer-events:none; }
   #toast[hidden] { display:none; }
+  #tip { position:fixed; z-index:40; max-width:320px; padding:4px 8px; border-radius:4px; background:var(--bar); color:var(--fg);
+         border:1px solid var(--stroke); box-shadow:0 2px 6px rgba(0,0,0,.2); pointer-events:none; }
+  #tip[hidden] { display:none; }
 </style>
 </head>
 <body>
@@ -138,6 +145,9 @@
         data-dir="lr" title="Left to right" aria-label="Left to right"><svg class="dir" viewBox="0 0 16 16">
         <rect x="1.5" y="4" width="4" height="8" rx="1"/><rect x="10.5" y="4" width="4" height="8" rx="1"/><path d="M5.5 8h4M8.1 6.4L9.7 8l-1.6 1.6"/></svg></button>
     </span>
+    <button id="params" class="ico" title="Show each input's settings, such as startFromStrategy, beside its arrow"
+        aria-label="Show input settings" aria-pressed="true"><svg class="dir" viewBox="0 0 16 16">
+      <path d="M2 4.5h2.4M7.6 4.5H14M2 11.5h6.9M12.1 11.5H14"/><circle cx="6" cy="4.5" r="1.6"/><circle cx="10.5" cy="11.5" r="1.6"/></svg></button>
     <button id="showbtn" class="ico" title="Choose which services and queues the diagram shows" aria-haspopup="true"><svg class="dir" viewBox="0 0 16 16">
       <path d="M1.8 4.2l1.3 1.3 2.4-2.4M1.8 10.7l1.3 1.3 2.4-2.4M8 4.3h6.2M8 10.8h6.2"/></svg><span>Show</span><span id="hidden-count" hidden></span></button>
     <button id="export" class="ico" title="Export the diagram as an image" aria-label="Export the diagram as an image" aria-haspopup="true"><svg class="dir" viewBox="0 0 16 16">
@@ -170,6 +180,7 @@
   <div id="empty" hidden>No queues or services yet.<br>Start with <code>!ChronicleServicesCfg { queues: { }, services: { } }</code></div>
 </div>
 <div id="toast" hidden></div>
+<div id="tip" role="tooltip" hidden></div>
 <div id="menu" hidden></div>
 <div id="showlist" hidden>
   <div class="sl-top">
@@ -193,7 +204,8 @@
   const svg = $('svg'), g = $('root');
   // Layout choices: dir 'lr' (left to right) or 'tb' (top to bottom); style 'boxes' (queues are nodes) or 'arrows'
   // (only services are nodes, and each queue is a labelled arrow from its writer to its readers)
-  const view = { dir: 'tb', style: 'arrows' };
+  // params: draw each input's settings (startFromStrategy and the like) beside its arrow
+  const view = { dir: 'tb', style: 'arrows', params: true };
   const SAVED_VIEW = /*VIEW*/null;   // the IDE fills this in from its settings
   if (SAVED_VIEW) Object.assign(view, SAVED_VIEW);
   view.style = 'arrows';   // queues are always drawn as arrows (the queues-as-nodes graph is still built to work out focus views)
@@ -575,6 +587,7 @@
     const edgeLayer = el('g', {}, g), nodeLayer = el('g', {}, g), labelLayer = el('g', {}, g);
     const q = $('search').value.trim().toLowerCase();
     const labelled = new Set();   // one label per queue per writer, so a fan-out doesn't repeat it on every branch
+    const params = [];            // [path, edge, hot] of arrows into a service, for their input's settings
     const arrow = (d, cls, hot, head) => el('path', { d, class: 'edge' + cls + (hot ? ' hot' : ''),
         'marker-end': head ? (hot ? 'url(#arrow-hot)' : 'url(#arrow)') : 'none' }, edgeLayer);
     for (const e of edges) {
@@ -591,13 +604,51 @@
           arrow(curve({ a: e.a, b: tag }).d, '', stemHot, false);
           drawLabel(e.q, pt, labelLayer, stemHot, q, e.a);
         }
-        arrow(route(tag, e), '', hot, true);
+        params.push([arrow(route(tag, e), '', hot, true), e, hot]);
         continue;
       }
-      arrow(route(e.a, e), e.type === 'snap' ? ' snap' : '', hot, true);
+      const path = arrow(route(e.a, e), e.type === 'snap' ? ' snap' : '', hot, true);
+      if (e.type === 'q') params.push([path, e, hot]);   // from a queue nothing writes
     }
+    if (view.params) for (const [path, e, hot] of params) drawInputParams(path, e, hot, labelLayer);
     for (const n of nodes.values()) drawNode(n, nodeLayer);
     renderSummary();
+  }
+
+  /** An input's settings as lines of text: {@code startFromStrategy: END}. Empty for an input written as a plain name. */
+  function inputParamLines(service, queue) {
+    const lines = [];
+    service.inputs.forEach((name, i) => {
+      if (name !== queue) return;
+      for (const p of (service.inputParams || [])[i] || []) {
+        const value = p.kind === 'list' ? '[' + p.items.join(', ') + ']' : p.value.replace(/\s+/g, ' ').trim();
+        lines.push(clip(p.key + ': ' + value, 48));
+      }
+    });
+    return lines;
+  }
+
+  /**
+   * Writes an input's settings beside the end of its arrow, just before the reading service. All of a service's inputs
+   * arrive at one point, so the text goes on the side the arrow comes from: two inputs from opposite sides then keep
+   * their text apart, each next to its own arrow.
+   */
+  function drawInputParams(path, e, hot, parent) {
+    if (e.b.kind !== 's') return;
+    const lines = inputParamLines(e.b.d, e.q.name);
+    const len = lines.length ? path.getTotalLength() : 0;
+    if (!len) return;
+    const end = path.getPointAtLength(len), near = path.getPointAtLength(Math.max(0, len - 14)), start = path.getPointAtLength(0);
+    const LH = 12, grp = el('g', { class: 'iparams' + (hot ? ' hot' : '') }, parent);
+    const put = (x, firstY, anchor) => lines.forEach((t, i) => el('text', { x, y: firstY + i * LH, 'text-anchor': anchor }, grp, t));
+    const up = (baseline) => baseline - (lines.length - 1) * LH;   // first baseline when the lines end at {@code baseline}
+    if (Math.abs(end.y - near.y) >= Math.abs(end.x - near.x)) {   // arrives vertically (top to bottom, or a loop)
+      const down = end.y >= near.y, right = start.x >= end.x - 1;   // came from the right or straight above: text on the right
+      put(end.x + (right ? 7 : -7), down ? up(end.y - 5) : end.y + 13, right ? 'start' : 'end');
+    } else {                                                      // arrives sideways (left to right)
+      const rightward = end.x >= near.x, below = start.y > end.y + 1;   // came from below: text below the line
+      put(end.x + (rightward ? -10 : 10), below ? end.y + 14 : up(end.y - 5), rightward ? 'end' : 'start');
+    }
   }
 
   /** The path of an edge, with its midpoint and a point near its start (for labels). */
@@ -1018,6 +1069,7 @@
   function searchText(n) {
     const d = n.d, parts = [d.name];
     (d.props || []).forEach(p => parts.push(p.key, p.value, ...p.items));
+    (d.inputParams || []).flat().forEach(p => parts.push(p.key, p.value, ...p.items));
     if (n.kind === 'q' && d.builder) {
       parts.push(d.builder.type || '');
       d.builder.entries.forEach(p => parts.push(p.key, p.value, ...p.items));
@@ -1133,7 +1185,7 @@
 
   // Styles written into the exported SVG, so it looks the same outside this page
   const EXPORT_STYLES = ['fill', 'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-opacity', 'fill-opacity', 'opacity',
-                         'stroke-linecap', 'stroke-linejoin', 'font-family', 'font-size', 'font-weight', 'text-anchor'];
+                         'stroke-linecap', 'stroke-linejoin', 'font-family', 'font-size', 'font-weight', 'text-anchor', 'paint-order'];
 
   /**
    * The whole diagram (not just the part in view) as a standalone SVG, drawn as it is now but without the selection
@@ -1240,15 +1292,57 @@
   // Direction and queue-style toggles. The IDE stores the choice in its settings and passes it back in /*VIEW*/.
   function syncToggles() {
     document.querySelectorAll('[data-dir]').forEach(b => b.classList.toggle('on', b.dataset.dir === view.dir));
+    $('params').classList.toggle('on', view.params);
+    $('params').setAttribute('aria-pressed', view.params);
   }
+  const saveView = () => send('V', view.dir, view.style, view.params ? 'on' : 'off');   // the IDE remembers it for next time
   function setView(change) {
     Object.assign(view, change);
-    send('V', view.dir, view.style);   // the IDE remembers it for next time
+    saveView();
     syncToggles();
     if (!DATA) return;
     rebuild(); runSearch(); render(); fit();
   }
   document.querySelectorAll('[data-dir]').forEach(b => b.onclick = () => setView({ dir: b.dataset.dir }));
+  // The settings sit beside the arrows and don't change the layout, so drawing again is enough
+  $('params').onclick = () => { view.params = !view.params; saveView(); syncToggles(); if (DATA) render(); };
+
+  // ---------- tooltips ----------
+  // The IDE's embedded browser doesn't show the native tooltip of a title attribute, so the page draws its own, for
+  // every element with a title, including ones added later (the Show list rows). The first time the pointer reaches an
+  // element, its title moves into data-tip, so a normal browser doesn't show a second, native tooltip.
+  (() => {
+    const tip = $('tip');
+    let timer = 0, target = null;
+    // dismiss: a click, key or scroll closes the tooltip, and it stays closed until the pointer reaches another element
+    const dismiss = () => { clearTimeout(timer); tip.hidden = true; };
+    const hide = () => { dismiss(); target = null; };
+    document.addEventListener('mouseover', e => {
+      const t = e.target.closest ? e.target.closest('[title], [data-tip]') : null;
+      if (t === target) return;   // still over the same element (or a part of it, like a button's icon)
+      hide();
+      if (!t) return;
+      if (t.hasAttribute('title')) {
+        t.dataset.tip = t.getAttribute('title');
+        t.removeAttribute('title');
+        if (!t.getAttribute('aria-label') && !t.textContent.trim()) t.setAttribute('aria-label', t.dataset.tip);   // keep a name for screen readers
+      }
+      if (!t.dataset.tip) return;
+      target = t;
+      timer = setTimeout(() => {
+        tip.textContent = t.dataset.tip;
+        tip.hidden = false;
+        // below the element, kept inside the window; above it when there's no room below
+        const r = t.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight;
+        const y = r.bottom + 6 + h > innerHeight - 4 ? r.top - h - 6 : r.bottom + 6;
+        tip.style.left = Math.max(4, Math.min(r.left, innerWidth - w - 4)) + 'px';
+        tip.style.top = Math.max(4, y) + 'px';
+      }, 500);
+    });
+    for (const ev of ['mousedown', 'keydown', 'wheel']) document.addEventListener(ev, dismiss, true);
+    document.documentElement.addEventListener('mouseleave', hide);
+    window.addEventListener('blur', hide);
+  })();
   syncToggles();
 
   // Dragging empty space pans; dragging a node moves it (see startNodeDrag). Either way a drag isn't a click.

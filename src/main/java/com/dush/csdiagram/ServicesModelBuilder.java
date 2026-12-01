@@ -130,13 +130,20 @@ final class ServicesModelBuilder {
         model.services.put(s.name, s);
     }
 
-   private static void addInput(ServicesModel model, Service s, @Nullable YAMLValue v) {
+    private static void addInput(ServicesModel model, Service s, @Nullable YAMLValue v) {
         if (v instanceof YAMLMapping) {
-            YAMLKeyValue input = ((YAMLMapping) v).getKeyValueByKey(ServicesModel.INPUT);
+            YAMLMapping mapping = (YAMLMapping) v;
+            YAMLKeyValue input = mapping.getKeyValueByKey(ServicesModel.INPUT);
             Ref r = input == null ? null : ref(input.getValue());
-            if (r != null) s.inputs.add(r);
-            else model.problems.add(s.name + " has an inputs entry with no input queue: "
-                    + v.getText().replaceAll("\\s+", " ").trim() + ".");
+            if (r == null) {
+                model.problems.add(s.name + " has an inputs entry with no input queue: "
+                        + v.getText().replaceAll("\\s+", " ").trim() + ".");
+                return;
+            }
+            for (YAMLKeyValue kv : mapping.getKeyValues()) {
+                if (kv != input) addProp(r.params, kv);   // startFromStrategy and the like, drawn on the arrow
+            }
+            s.inputs.add(r);
             return;
         }
         Ref r = ref(v);

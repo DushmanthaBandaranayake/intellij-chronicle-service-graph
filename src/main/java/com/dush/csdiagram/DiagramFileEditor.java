@@ -52,7 +52,7 @@ import java.util.List;
  *   <li>{@code A queue type}: add a builder</li>
  *   <li>{@code G owner}: show the declaration in the YAML beside the diagram and focus it</li>
  *   <li>{@code S owner}: a node was selected; scroll the YAML to its declaration without taking focus</li>
- *   <li>{@code V dir style}: the layout toggles changed; remember them in {@link ViewSettings}</li>
+ *   <li>{@code V dir style params}: the view toggles changed; remember them in {@link ViewSettings}</li>
  *   <li>{@code H id…}: the services and queues now hidden from this file's diagram ({@code s:name}, {@code q:name});
  *       remember them in {@link ViewSettings}</li>
  *   <li>{@code J s:name}: open the service's {@code implClass}</li>
@@ -164,7 +164,7 @@ final class DiagramFileEditor extends UserDataHolderBase implements FileEditor {
             return;
         }
         if (kind == 'V') {
-            if (f.size() >= 2) ViewSettings.save(f.get(0), f.get(1));
+            if (f.size() >= 2) ViewSettings.save(f.get(0), f.get(1), f.size() > 2 ? f.get(2) : null);
             return;
         }
         if (kind == 'H') {
