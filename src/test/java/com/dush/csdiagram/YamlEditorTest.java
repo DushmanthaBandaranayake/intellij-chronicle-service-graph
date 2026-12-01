@@ -147,4 +147,22 @@ public class YamlEditorTest extends ServicesTestCase {
         undo.undo(textEditor);
         assertEquals(SMALL, text());
     }
+
+    public void testRenameQueueInInputMapping() {
+        open("!ChronicleServicesCfg {\n"
+                + "  queues: { mdbb-out: { path: data/mdbb-out } },\n"
+                + "  services: {\n"
+                + "    pricer: { inputs: [ md-in, !Input { input: mdbb-out, startFrom: END } ] },\n"
+                + "    feed: { output: mdbb-out }\n"
+                + "  }\n"
+                + "}\n");
+        assertNull(editor().renameQueue("mdbb-out", "md-bb"));
+        assertEquals("!ChronicleServicesCfg {\n"
+                + "  queues: { md-bb: { path: data/mdbb-out } },\n"
+                + "  services: {\n"
+                + "    pricer: { inputs: [ md-in, !Input { input: md-bb, startFrom: END } ] },\n"
+                + "    feed: { output: md-bb }\n"
+                + "  }\n"
+                + "}\n", text());
+    }
 }

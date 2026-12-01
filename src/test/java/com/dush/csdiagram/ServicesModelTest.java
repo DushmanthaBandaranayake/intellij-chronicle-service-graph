@@ -91,4 +91,47 @@ public class ServicesModelTest extends ServicesTestCase {
         assertTrue(ServicesFileDetector.isServicesFile(myFixture.configureByText("prod.yaml", "!ChronicleServicesCfg { }").getVirtualFile()));
         assertFalse(ServicesFileDetector.isServicesFile(myFixture.configureByText("other.yaml", "a: 1").getVirtualFile()));
     }
+
+    public void testInputsWrittenAsMappings() {
+        open("!ChronicleServicesCfg {\n"
+                + "  queues: { md-in: { path: data/md-in }, mdbb-out: { path: data/mdbb-out }, orders-in: { path: data/orders-in } },\n"
+                + "  services: {\n"
+                + "    pricer: { inputs: [ md-in, !Input { input: mdbb-out, startFrom: END }, orders-in ], output: px-out }\n"
+                + "  }\n"
+                + "}\n");
+        ServicesModel m = model();
+        Service pricer = m.services.get("pricer");
+        assertEquals(Arrays.asList("md-in", "mdbb-out", "orders-in"), pricer.inputs.stream().map(r -> r.queue).collect(Collectors.toList()));
+        assertEquals("mdbb-out", text(pricer.inputs.get(1).range));
+        assertTrue(m.problems.isEmpty());
+    }
+
+    public void testBlockStyleInputMapping() {
+        open("queues:\n"
+                + "  mdbb-out:\n"
+                + "    path: data/mdbb-out\n"
+                + "services:\n"
+                + "  pricer:\n"
+                + "    inputs:\n"
+                + "      - !Input\n"
+                + "        input: mdbb-out\n"
+                + "      - md-in\n");
+        Service pricer = model().services.get("pricer");
+        assertEquals(Arrays.asList("mdbb-out", "md-in"), pricer.inputs.stream().map(r -> r.queue).collect(Collectors.toList()));
+    }
+
+    public void testInputMappingWithoutInputIsAProblem() {
+        open("!ChronicleServicesCfg {\n"
+                + "  queues: { md-in: { path: data/md-in } },\n"
+                + "  services: { pricer: { inputs: [ md-in, !Input { queue: mdbb-out } ] } }\n"
+                + "}\n");
+        ServicesModel m = model();
+        assertEquals(List.of("md-in"), m.services.get("pricer").inputs.stream().map(r -> r.queue).collect(Collectors.toList()));
+        assertEquals(1, m.problems.size());
+        assertTrue(m.problems.get(0), m.problems.get(0).startsWith("pricer has an inputs entry with no input queue"));
+    }
+
+    private String text(com.intellij.openapi.util.TextRange range) {
+        return range.substring(myFixture.getEditor().getDocument().getText());
+    }
 }
