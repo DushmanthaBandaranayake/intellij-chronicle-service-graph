@@ -96,7 +96,7 @@ public class ServicesModelTest extends ServicesTestCase {
         open("!ChronicleServicesCfg {\n"
                 + "  queues: { md-in: { path: data/md-in }, mdbb-out: { path: data/mdbb-out }, orders-in: { path: data/orders-in } },\n"
                 + "  services: {\n"
-                + "    pricer: { inputs: [ md-in, !Input { input: mdbb-out, startFrom: END }, orders-in ], output: px-out }\n"
+                + "    pricer: { inputs: [ md-in, !InputCfg { input: mdbb-out, startFromStrategy: END }, orders-in ], output: px-out }\n"
                 + "  }\n"
                 + "}\n");
         ServicesModel m = model();
@@ -113,7 +113,7 @@ public class ServicesModelTest extends ServicesTestCase {
                 + "services:\n"
                 + "  pricer:\n"
                 + "    inputs:\n"
-                + "      - !Input\n"
+                + "      - !InputCfg\n"
                 + "        input: mdbb-out\n"
                 + "      - md-in\n");
         Service pricer = model().services.get("pricer");
@@ -123,7 +123,7 @@ public class ServicesModelTest extends ServicesTestCase {
     public void testInputMappingWithoutInputIsAProblem() {
         open("!ChronicleServicesCfg {\n"
                 + "  queues: { md-in: { path: data/md-in } },\n"
-                + "  services: { pricer: { inputs: [ md-in, !Input { queue: mdbb-out } ] } }\n"
+                + "  services: { pricer: { inputs: [ md-in, !InputCfg { queue: mdbb-out } ] } }\n"
                 + "}\n");
         ServicesModel m = model();
         assertEquals(List.of("md-in"), m.services.get("pricer").inputs.stream().map(r -> r.queue).collect(Collectors.toList()));

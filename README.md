@@ -37,12 +37,12 @@ The tab appears for files named `service.yaml` or `services.yaml`, and for any `
     trades-out: { path: data/trades-out }
   },
   services: {
-    matchingEngine: { inputs: [ orders-in, !Input { input: md-in } ], output: trades-out, implClass: com.acme.MatchingEngineImpl }
+    matchingEngine: { inputs: [ orders-in, !InputCfg { input: md-in } ], output: trades-out, implClass: com.acme.MatchingEngineImpl }
   }
 }
 ```
 
-An `inputs` entry is either a queue name or a mapping that names the queue in its `input` key, such as `!Input { input: md-in }`. Both are drawn the same way, and renaming the queue updates both; the mapping's tag and other entries are left as they are. An entry with no `input` key is reported above the diagram.
+An `inputs` entry is either a queue name or a mapping that names the queue in its `input` key, such as `!InputCfg { input: md-in }`. Both are drawn the same way, and renaming the queue updates both; the mapping's tag and other entries are left as they are. An entry with no `input` key is reported above the diagram.
 
 Block-style YAML works too. A full example is in [src/test/resources/samples/services.yaml](src/test/resources/samples/services.yaml).
 
